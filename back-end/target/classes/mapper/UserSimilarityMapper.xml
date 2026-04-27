@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.onlinelearning.mapper.UserSimilarityMapper">
+
+    <delete id="deleteByWindowDays">
+        delete from user_similarity
+        where window_days = #{windowDays}
+    </delete>
+
+    <!--
+      UserCF：计算用户相似度邻居表（隐式正反馈）
+      相似度：|N(u)∩N(v)| / sqrt(|N(u)|*|N(v)|)
+      为控制规模：每个用户最多取 Top20 正反馈资源参与共现，且 co_resources>=2
+     -->
+    <insert id="refreshSimilarity">
+        insert into user_similarity
+        (user_id_a, user_id_b, window_days, similarity, co_resources, resources_a, resources_b, updated_at)
+        select
+            s.user_id_a,
+            s.user_id_b,
+            #{windowDays} as window_days,
+            s.similarity,
+            s.co_resources,
+            s.resources_a,
+            s.resources_b,
+            now() as updated_at
+        from
+        (
+            select *
+            from (
+                select
+                    raw.user_id_a,
+                    raw.user_id_b,
+                    raw.co_resources,
+                    ua.resources_a,
+                    ub.resources_b,
+                    (raw.co_resources / sqrt(ua.resources_a * ub.resources_b)) as similarity,
+                    row_number() over (partition by raw.user_id_a order by (raw.co_resources / sqrt(ua.resources_a * ub.resources_b)) desc) as rn
+                from
+                (
+                    select
+                        a.user_id as user_id_a,
+                        b.user_id as user_id_b,
+                        count(*) as co_resources
+                    from
+                    (
+                        select user_id, resource_id
+                        from (
+                            select
+                                user_id,
+                                resource_id,
+                                row_number() over (partition by user_id order by score desc, last_interaction_time desc) as rn
+                            from user_resource_interaction
+                            where window_days = #{windowDays}
+                              and positive = 1
+                        ) t
+                        where t.rn &lt;= 20
+                    ) a
+                    join
+                    (
+                        select user_id, resource_id
+                        from (
+                            select
+                                user_id,
+                                resource_id,
+                                row_number() over (partition by user_id order by score desc, last_interaction_time desc) as rn
+                            from user_resource_interaction
+                            where window_days = #{windowDays}
+                              and positive = 1
+                        ) t
+                        where t.rn &lt;= 20
+                    ) b
+                      on a.resource_id = b.resource_id
+                     and a.user_id &lt;&gt; b.user_id
+                    group by a.user_id, b.user_id
+                ) raw
+                join
+                (
+                    select user_id, count(*) as resources_a
+                    from user_resource_interaction
+                    where window_days = #{windowDays}
+                      and positive = 1
+                    group by user_id
+                ) ua on ua.user_id = raw.user_id_a
+                join
+                (
+                    select user_id, count(*) as resources_b
+                    from user_resource_interaction
+                    where window_days = #{windowDays}
+                      and positive = 1
+                    group by user_id
+                ) ub on ub.user_id = raw.user_id_b
+                where ua.resources_a &gt; 0
+                  and ub.resources_b &gt; 0
+                  and raw.co_resources &gt;= 2
+            ) ranked
+            where ranked.rn &lt;= 120
+        ) s
+        where s.similarity &gt;= 0.05
+        on duplicate key update
+            similarity = values(similarity),
+            co_resources = values(co_resources),
+            resources_a = values(resources_a),
+            resources_b = values(resources_b),
+            updated_at = now()
+    </insert>
+
+    <select id="listNeighbors" resultType="com.example.onlinelearning.entity.UserSimilarity">
+        select
+            id,
+            user_id_a as userIdA,
+            user_id_b as userIdB,
+            window_days as windowDays,
+            similarity,
+            co_resources as coResources,
+            resources_a as resourcesA,
+            resources_b as resourcesB,
+            updated_at as updatedAt
+        from user_similarity
+        where user_id_a = #{userIdA}
+          and window_days = #{windowDays}
+          and similarity &gt;= 0.05
+        order by similarity desc
+        limit #{limit}
+    </select>
+
+</mapper>
+

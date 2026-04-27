@@ -1,0 +1,304 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.onlinelearning.mapper.LearningResourceMapper">
+
+    <resultMap id="BaseResultMap" type="com.example.onlinelearning.entity.LearningResource">
+        <id property="resourceId" column="resource_id"/>
+        <result property="title" column="title"/>
+        <result property="description" column="description"/>
+        <result property="coverImage" column="cover_image"/>
+        <result property="resourceType" column="resource_type"/>
+        <result property="fileType" column="file_type"/>
+        <result property="subject" column="subject"/>
+        <result property="difficulty" column="difficulty"/>
+        <result property="durationMinutes" column="duration_minutes"/>
+        <result property="filePath" column="file_path"/>
+        <result property="fileSize" column="file_size"/>
+        <result property="teacherId" column="teacher_id"/>
+        <result property="status" column="status"/>
+        <result property="viewCount" column="view_count"/>
+        <result property="downloadCount" column="download_count"/>
+        <result property="likeCount" column="like_count"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <resultMap id="CourseSectionResultMap" type="com.example.onlinelearning.entity.CourseSection">
+        <id property="sectionId" column="section_id"/>
+        <result property="resourceId" column="resource_id"/>
+        <result property="sectionTitle" column="section_title"/>
+        <result property="sectionOrder" column="section_order"/>
+        <result property="videoUrl" column="video_url"/>
+        <result property="videoDuration" column="video_duration"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <resultMap id="CourseAttachmentResultMap" type="com.example.onlinelearning.entity.CourseAttachment">
+        <id property="attachmentId" column="attachment_id"/>
+        <result property="resourceId" column="resource_id"/>
+        <result property="sectionId" column="section_id"/>
+        <result property="fileName" column="file_name"/>
+        <result property="filePath" column="file_path"/>
+        <result property="fileType" column="file_type"/>
+        <result property="fileSize" column="file_size"/>
+        <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <!-- 插入 -->
+    <insert id="insert" parameterType="com.example.onlinelearning.entity.LearningResource" useGeneratedKeys="true" keyProperty="resourceId">
+        INSERT INTO learning_resource (
+            title, description, cover_image, resource_type, file_type, subject, difficulty,
+            duration_minutes, file_path, file_size, teacher_id, status
+        ) VALUES (
+                     #{title}, #{description}, #{coverImage}, #{resourceType}, #{fileType},
+                     #{subject}, #{difficulty}, #{durationMinutes}, #{filePath}, #{fileSize},
+                     #{teacherId}, #{status}
+                 )
+    </insert>
+
+    <insert id="insertSelective" parameterType="com.example.onlinelearning.entity.LearningResource" useGeneratedKeys="true" keyProperty="resourceId">
+        INSERT INTO learning_resource
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            title, resource_type, subject, difficulty, teacher_id,
+            <if test="description != null">description,</if>
+            <if test="coverImage != null">cover_image,</if>
+            <if test="fileType != null">file_type,</if>
+            <if test="durationMinutes != null">duration_minutes,</if>
+            <if test="filePath != null">file_path,</if>
+            <if test="fileSize != null">file_size,</if>
+            <if test="status != null">status,</if>
+        </trim>
+        VALUES
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            #{title}, #{resourceType}, #{subject}, #{difficulty}, #{teacherId},
+            <if test="description != null">#{description},</if>
+            <if test="coverImage != null">#{coverImage},</if>
+            <if test="fileType != null">#{fileType},</if>
+            <if test="durationMinutes != null">#{durationMinutes},</if>
+            <if test="filePath != null">#{filePath},</if>
+            <if test="fileSize != null">#{fileSize},</if>
+            <if test="status != null">#{status},</if>
+        </trim>
+    </insert>
+
+    <!-- 查询单个 -->
+    <select id="selectByPrimaryKey" resultMap="BaseResultMap">
+        SELECT * FROM learning_resource WHERE resource_id = #{resourceId}
+    </select>
+
+    <!-- 更新 -->
+    <update id="updateByPrimaryKeySelective" parameterType="com.example.onlinelearning.entity.LearningResource">
+        UPDATE learning_resource
+        <set>
+            <if test="title != null">title = #{title},</if>
+            <if test="description != null">description = #{description},</if>
+            <if test="coverImage != null">cover_image = #{coverImage},</if>
+            <if test="resourceType != null">resource_type = #{resourceType},</if>
+            <if test="fileType != null">file_type = #{fileType},</if>
+            <if test="subject != null">subject = #{subject},</if>
+            <if test="difficulty != null">difficulty = #{difficulty},</if>
+            <if test="durationMinutes != null">duration_minutes = #{durationMinutes},</if>
+            <if test="filePath != null">file_path = #{filePath},</if>
+            <if test="fileSize != null">file_size = #{fileSize},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="viewCount != null">view_count = #{viewCount},</if>
+            <if test="downloadCount != null">download_count = #{downloadCount},</if>
+            <if test="likeCount != null">like_count = #{likeCount},</if>
+        </set>
+        WHERE resource_id = #{resourceId}
+    </update>
+
+    <update id="updateByPrimaryKey" parameterType="com.example.onlinelearning.entity.LearningResource">
+        UPDATE learning_resource SET
+                                     title = #{title},
+                                     description = #{description},
+                                     cover_image = #{coverImage},
+                                     resource_type = #{resourceType},
+                                     file_type = #{fileType},
+                                     subject = #{subject},
+                                     difficulty = #{difficulty},
+                                     duration_minutes = #{durationMinutes},
+                                     file_path = #{filePath},
+                                     file_size = #{fileSize},
+                                     status = #{status},
+                                     view_count = #{viewCount},
+                                     download_count = #{downloadCount},
+                                     like_count = #{likeCount}
+        WHERE resource_id = #{resourceId}
+    </update>
+
+    <!-- 删除 -->
+    <delete id="deleteByPrimaryKey">
+        DELETE FROM learning_resource WHERE resource_id = #{resourceId}
+    </delete>
+
+    <!-- 常用查询 -->
+    <select id="selectAll" resultMap="BaseResultMap">
+        SELECT * FROM learning_resource ORDER BY created_at DESC
+    </select>
+
+    <select id="selectByTeacherId" resultMap="BaseResultMap">
+        SELECT * FROM learning_resource WHERE teacher_id = #{teacherId} ORDER BY created_at DESC
+    </select>
+
+    <select id="selectPublished" resultMap="BaseResultMap">
+        SELECT * FROM learning_resource WHERE status = 'published' ORDER BY view_count DESC, like_count DESC
+    </select>
+
+    <select id="selectHotResources" resultMap="BaseResultMap">
+        SELECT * FROM learning_resource
+        WHERE status = 'published'
+        ORDER BY (view_count + like_count * 2) DESC
+            LIMIT #{limit}
+    </select>
+
+    <select id="selectByIds" resultMap="BaseResultMap">
+        SELECT * FROM learning_resource
+        WHERE resource_id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+          AND status = 'published'
+    </select>
+
+    <!-- 分页查询资源列表 -->
+    <select id="selectResourceList" resultMap="BaseResultMap">
+        SELECT
+        resource_id, title, description, cover_image, resource_type,
+        file_type, subject, difficulty, duration_minutes,
+        file_path, file_size, teacher_id, status,
+        view_count, download_count, like_count, created_at, updated_at
+        FROM learning_resource
+        WHERE status = 'published'
+        <if test="subject != null">
+            AND subject = #{subject}
+        </if>
+        <if test="title != null and title != ''">
+            AND title LIKE CONCAT('%', #{title}, '%')
+        </if>
+        ORDER BY
+        <choose>
+            <when test="order == 1">
+                created_at DESC
+            </when>
+            <when test="order == 2">
+                (view_count + like_count * 2) DESC
+            </when>
+            <otherwise>
+                created_at DESC
+            </otherwise>
+        </choose>
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <!-- 查询总记录数 -->
+    <select id="countResourceList" resultType="int">
+        SELECT COUNT(*)
+        FROM learning_resource
+        WHERE status = 'published'
+        <if test="subject != null">
+            AND subject = #{subject}
+        </if>
+        <if test="title != null and title != ''">
+            AND title LIKE CONCAT('%', #{title}, '%')
+        </if>
+    </select>
+
+    <!-- 查询资源详情主表 -->
+    <select id="selectResourceWithRelations" resultMap="BaseResultMap">
+        SELECT
+            resource_id, title, description, cover_image, resource_type,
+            file_type, subject, difficulty, duration_minutes, file_path,
+            file_size, teacher_id, status, view_count, download_count,
+            like_count, created_at, updated_at
+        FROM learning_resource
+        WHERE resource_id = #{resourceId}
+          AND status = 'published'
+    </select>
+
+    <select id="selectByTeacherIdPaged" resultMap="BaseResultMap">
+        SELECT * FROM learning_resource
+        WHERE teacher_id = #{teacherId}
+        ORDER BY created_at DESC
+            LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countByTeacherId" resultType="int">
+        SELECT COUNT(*) FROM learning_resource WHERE teacher_id = #{teacherId}
+    </select>
+
+    <update id="incrementViewCount">
+        UPDATE learning_resource
+        SET view_count = IFNULL(view_count, 0) + 1
+        WHERE resource_id = #{resourceId}
+    </update>
+
+    <update id="incrementLikeCount">
+        UPDATE learning_resource
+        SET like_count = IFNULL(like_count, 0) + 1
+        WHERE resource_id = #{resourceId}
+    </update>
+
+    <update id="decrementLikeCount">
+        UPDATE learning_resource
+        SET like_count = IF(like_count IS NULL OR like_count &lt;= 0, 0, like_count - 1)
+        WHERE resource_id = #{resourceId}
+    </update>
+
+    <insert id="insertResourceLike">
+        INSERT INTO resource_like (resource_id, user_id, created_at)
+        VALUES (#{resourceId}, #{userId}, NOW())
+    </insert>
+
+    <delete id="deleteResourceLike">
+        DELETE FROM resource_like
+        WHERE resource_id = #{resourceId}
+          AND user_id = #{userId}
+    </delete>
+
+    <select id="existsResourceLike" resultType="int">
+        SELECT COUNT(*)
+        FROM resource_like
+        WHERE resource_id = #{resourceId}
+          AND user_id = #{userId}
+    </select>
+
+    <insert id="insertResourceFavorite">
+        INSERT INTO resource_favorite (resource_id, user_id, created_at)
+        VALUES (#{resourceId}, #{userId}, NOW())
+    </insert>
+
+    <delete id="deleteResourceFavorite">
+        DELETE FROM resource_favorite
+        WHERE resource_id = #{resourceId}
+          AND user_id = #{userId}
+    </delete>
+
+    <select id="existsResourceFavorite" resultType="int">
+        SELECT COUNT(*)
+        FROM resource_favorite
+        WHERE resource_id = #{resourceId}
+          AND user_id = #{userId}
+    </select>
+
+    <!-- 查询课程章节 -->
+    <select id="selectSectionsByResourceId" resultMap="CourseSectionResultMap">
+        SELECT
+            section_id, resource_id, section_title, section_order,
+            video_url, video_duration, created_at, updated_at
+        FROM course_section
+        WHERE resource_id = #{resourceId}
+        ORDER BY section_order ASC
+    </select>
+
+    <!-- 查询课程附件 -->
+    <select id="selectAttachmentsByResourceId" resultMap="CourseAttachmentResultMap">
+        SELECT
+            attachment_id, resource_id, section_id, file_name,
+            file_path, file_type, file_size, created_at
+        FROM course_attachment
+        WHERE resource_id = #{resourceId}
+        ORDER BY created_at DESC
+    </select>
+</mapper>

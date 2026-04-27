@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.onlinelearning.mapper.ResourceSimilarityMapper">
+
+    <delete id="deleteByWindowDays">
+        delete from resource_similarity
+        where window_days = #{windowDays}
+    </delete>
+
+    <!--
+      计算资源相似度矩阵（ItemCF，隐式正反馈）。
+      对应论文第2节式(1)：S_ij = |N(i)∩N(j)| / sqrt(|N(i)|*|N(j)|)
+
+      说明：
+      - 这里从 user_resource_interaction 取 positive=1 的二值矩阵 R_ui
+      - 只在同一 window_days 内计算
+      - 生成双向邻接（A->B 与 B->A）
+    -->
+    <insert id="refreshSimilarity">
+        insert into resource_similarity
+        (resource_id_a, resource_id_b, window_days, similarity, co_users, users_a, users_b, updated_at)
+        select
+            s.resource_id_a,
+            s.resource_id_b,
+            #{windowDays} as window_days,
+            s.similarity,
+            s.co_users,
+            s.users_a,
+            s.users_b,
+            now() as updated_at
+        from
+        (
+            select *
+            from (
+                select
+                    raw.resource_id_a,
+                    raw.resource_id_b,
+                    raw.co_users,
+                    raw.users_a,
+                    raw.users_b,
+                    raw.similarity,
+                    row_number() over (partition by raw.resource_id_a order by raw.similarity desc) as rn
+                from (
+                    select
+                        p.resource_id_a,
+                        p.resource_id_b,
+                        p.co_users,
+                        ua.users_a,
+                        ub.users_b,
+                        (p.co_users / sqrt(ua.users_a * ub.users_b)) as similarity
+                    from
+                    (
+                        select
+                            a.resource_id as resource_id_a,
+                            b.resource_id as resource_id_b,
+                            count(*) as co_users
+                        from
+                        (
+                            select user_id, resource_id
+                            from (
+                                select
+                                    user_id,
+                                    resource_id,
+                                    row_number() over (partition by user_id order by score desc, last_interaction_time desc) as rn
+                                from user_resource_interaction
+                                where window_days = #{windowDays}
+                                  and positive = 1
+                            ) t
+                            where t.rn &lt;= 20
+                        ) a
+                        join
+                        (
+                            select user_id, resource_id
+                            from (
+                                select
+                                    user_id,
+                                    resource_id,
+                                    row_number() over (partition by user_id order by score desc, last_interaction_time desc) as rn
+                                from user_resource_interaction
+                                where window_days = #{windowDays}
+                                  and positive = 1
+                            ) t
+                            where t.rn &lt;= 20
+                        ) b
+                          on a.user_id = b.user_id
+                         and a.resource_id &lt;&gt; b.resource_id
+                        group by a.resource_id, b.resource_id
+                    ) p
+                    join
+                    (
+                        select resource_id, count(*) as users_a
+                        from user_resource_interaction
+                        where window_days = #{windowDays}
+                          and positive = 1
+                        group by resource_id
+                    ) ua on ua.resource_id = p.resource_id_a
+                    join
+                    (
+                        select resource_id, count(*) as users_b
+                        from user_resource_interaction
+                        where window_days = #{windowDays}
+                          and positive = 1
+                        group by resource_id
+                    ) ub on ub.resource_id = p.resource_id_b
+                    where ua.users_a &gt; 0
+                      and ub.users_b &gt; 0
+                      and p.co_users &gt;= 2
+                ) raw
+                where raw.similarity &gt;= 0.05
+            ) ranked
+            where ranked.rn &lt;= 200
+        ) s
+        on duplicate key update
+            similarity = values(similarity),
+            co_users = values(co_users),
+            users_a = values(users_a),
+            users_b = values(users_b),
+            updated_at = now()
+    </insert>
+
+    <select id="listNeighbors" resultType="com.example.onlinelearning.entity.ResourceSimilarity">
+        select
+            id,
+            resource_id_a as resourceIdA,
+            resource_id_b as resourceIdB,
+            window_days as windowDays,
+            similarity,
+            co_users as coUsers,
+            users_a as usersA,
+            users_b as usersB,
+            updated_at as updatedAt
+        from resource_similarity
+        where resource_id_a = #{resourceIdA}
+          and window_days = #{windowDays}
+          and similarity &gt;= 0.05
+        order by similarity desc
+        limit #{limit}
+    </select>
+
+</mapper>
+

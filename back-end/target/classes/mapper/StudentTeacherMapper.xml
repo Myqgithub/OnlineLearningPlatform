@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.onlinelearning.mapper.StudentTeacherMapper">
+
+    <!-- 查询教师列表（分页） -->
+    <select id="selectTeacherList" resultType="com.example.onlinelearning.vo.StudentTeacherVO">
+        SELECT
+        u.user_id           AS userId,
+        u.username,
+        u.real_name         AS realName,
+        CONCAT('/api/user/avatar/', u.username, '.jpg') AS avatar,
+        t.subject,
+        t.title,
+        t.school,
+        t.years,
+        t.description
+        FROM `user` u
+        INNER JOIN `teacher` t ON u.user_id = t.user_id
+        WHERE u.role = 'teacher'
+        <if test="keyword != null and keyword != ''">
+            AND (
+            u.real_name LIKE CONCAT('%', #{keyword}, '%')
+            OR u.username LIKE CONCAT('%', #{keyword}, '%')
+            OR t.subject LIKE CONCAT('%', #{keyword}, '%')
+            OR t.title LIKE CONCAT('%', #{keyword}, '%')
+            OR t.school LIKE CONCAT('%', #{keyword}, '%')
+            OR t.description LIKE CONCAT('%', #{keyword}, '%')
+            )
+        </if>
+        ORDER BY u.created_at DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <!-- 查询总记录数 -->
+    <select id="countTeacherList" resultType="int">
+        SELECT COUNT(*)
+        FROM `user` u
+        INNER JOIN `teacher` t ON u.user_id = t.user_id
+        WHERE u.role = 'teacher'
+        <if test="keyword != null and keyword != ''">
+            AND (
+            u.real_name LIKE CONCAT('%', #{keyword}, '%')
+            OR u.username LIKE CONCAT('%', #{keyword}, '%')
+            OR t.subject LIKE CONCAT('%', #{keyword}, '%')
+            OR t.title LIKE CONCAT('%', #{keyword}, '%')
+            OR t.school LIKE CONCAT('%', #{keyword}, '%')
+            OR t.description LIKE CONCAT('%', #{keyword}, '%')
+            )
+        </if>
+    </select>
+
+    <!-- 查询单个教师详情 -->
+    <select id="selectTeacherDetail" resultType="com.example.onlinelearning.vo.StudentTeacherVO">
+        SELECT
+            u.user_id           AS userId,
+            u.username,
+            u.real_name         AS realName,
+            CONCAT('/api/user/avatar/', u.username, '.jpg') AS avatar,
+            t.subject,
+            t.title,
+            t.school,
+            t.years,
+            t.description
+        FROM `user` u
+                 INNER JOIN `teacher` t ON u.user_id = t.user_id
+        WHERE u.user_id = #{userId}
+          AND u.role = 'teacher'
+    </select>
+
+    <!-- 查询教师详情 + 发布的资源列表 -->
+    <select id="selectTeacherDetailWithResources" resultType="com.example.onlinelearning.vo.StudentTeacherDetailVO">
+        SELECT
+            u.user_id          AS userId,
+            u.username,
+            u.real_name        AS realName,
+            u.gender,
+            u.age,
+            u.province,
+            u.city,
+            u.area,
+            t.school,
+            t.subject,
+            t.years,
+            t.title,
+            t.description,
+            CONCAT('/api/user/avatar/', u.username, '.png') AS avatar
+        FROM `user` u
+                 LEFT JOIN `teacher` t ON u.user_id = t.user_id
+        WHERE u.user_id = #{userId}
+          AND u.role = 'teacher'
+    </select>
+
+    <!-- 查询该教师发布的资源列表（已发布的课程/资源） -->
+    <select id="selectResourcesByTeacherForStudent" resultType="com.example.onlinelearning.entity.LearningResource">
+        SELECT
+            resource_id AS resourceId,
+            title,
+            description,
+            cover_image AS coverImage,
+            resource_type AS resourceType,
+            subject,
+            difficulty,
+            duration_minutes AS durationMinutes,
+            view_count AS viewCount,
+            created_at AS createdAt
+        FROM learning_resource
+        WHERE teacher_id = #{teacherId}
+          AND status = 'published'
+        ORDER BY created_at DESC
+    </select>
+
+</mapper>

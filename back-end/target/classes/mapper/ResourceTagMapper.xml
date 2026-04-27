@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.onlinelearning.mapper.ResourceTagMapper">
+
+    <insert id="batchInsert" parameterType="java.util.List">
+        INSERT INTO resource_tag (resource_id, tag_id) VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.resourceId}, #{item.tagId})
+        </foreach>
+    </insert>
+
+    <delete id="deleteByResourceId">
+        DELETE FROM resource_tag WHERE resource_id = #{resourceId}
+    </delete>
+
+    <select id="selectByResourceId" resultType="com.example.onlinelearning.entity.ResourceTag">
+        SELECT * FROM resource_tag WHERE resource_id = #{resourceId}
+    </select>
+
+    <select id="listTagNamesByResourceIds" resultType="map">
+        select
+            rt.resource_id as resourceId,
+            t.tag_name as tagName,
+            t.tag_type as tagType
+        from resource_tag rt
+        join tag t on t.tag_id = rt.tag_id
+        where rt.resource_id in
+        <foreach collection="resourceIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+</mapper>

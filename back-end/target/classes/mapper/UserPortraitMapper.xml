@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.onlinelearning.mapper.UserPortraitMapper">
+
+    <resultMap id="UserTagWeightResultMap" type="com.example.onlinelearning.entity.UserTagWeight">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="tag_type" property="tagType"/>
+        <result column="tag_key" property="tagKey"/>
+        <result column="weight" property="weight"/>
+        <result column="source" property="source"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <resultMap id="UserPortraitResultMap" type="com.example.onlinelearning.entity.UserPortrait">
+        <id column="user_id" property="userId"/>
+        <result column="portrait_json" property="portraitJson"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <insert id="upsertUserTagWeight" parameterType="com.example.onlinelearning.entity.UserTagWeight">
+        insert into user_tag_weight (user_id, tag_type, tag_key, weight, source, updated_at)
+        values (#{userId}, #{tagType}, #{tagKey}, #{weight}, #{source}, now())
+        on duplicate key update
+            weight = values(weight),
+            updated_at = now()
+    </insert>
+
+    <select id="listUserTagWeights" resultMap="UserTagWeightResultMap">
+        select id, user_id, tag_type, tag_key, weight, source, updated_at
+        from user_tag_weight
+        where user_id = #{userId}
+          and source = #{source}
+        order by weight desc
+    </select>
+
+    <insert id="upsertUserPortrait">
+        insert into user_portrait (user_id, portrait_json, updated_at)
+        values (#{userId}, #{portraitJson}, now())
+        on duplicate key update
+            portrait_json = values(portrait_json),
+            updated_at = now()
+    </insert>
+
+    <select id="selectUserPortrait" resultMap="UserPortraitResultMap">
+        select user_id, portrait_json, updated_at
+        from user_portrait
+        where user_id = #{userId}
+    </select>
+
+    <!-- 近 N 天隐式偏好：按资源学科聚合（VIEW + STUDY_HEARTBEAT） -->
+    <select id="aggregateImplicitSubjectStats" resultType="map">
+        select
+            r.subject as subject,
+            sum(case when e.action = 'VIEW' then 1 else 0 end) as viewCount,
+            sum(case when e.action = 'STUDY_HEARTBEAT' then ifnull(e.duration_seconds, 0) else 0 end) as studySeconds
+        from user_behavior_event e
+        join learning_resource r on r.resource_id = e.resource_id
+        where e.user_id = #{userId}
+          and e.created_at &gt;= #{since}
+          and e.action in ('VIEW', 'STUDY_HEARTBEAT')
+        group by r.subject
+        order by (viewCount + studySeconds / 60.0) desc
+    </select>
+
+    <!-- 近 N 天隐式偏好：按资源类型聚合（VIEW + STUDY_HEARTBEAT） -->
+    <select id="aggregateImplicitResourceTypeStats" resultType="map">
+        select
+            r.resource_type as resourceType,
+            sum(case when e.action = 'VIEW' then 1 else 0 end) as viewCount,
+            sum(case when e.action = 'STUDY_HEARTBEAT' then ifnull(e.duration_seconds, 0) else 0 end) as studySeconds
+        from user_behavior_event e
+        join learning_resource r on r.resource_id = e.resource_id
+        where e.user_id = #{userId}
+          and e.created_at &gt;= #{since}
+          and e.action in ('VIEW', 'STUDY_HEARTBEAT')
+        group by r.resource_type
+        order by (viewCount + studySeconds / 60.0) desc
+    </select>
+
+    <!-- 时间衰减版本：exp(-lambda * 天数) -->
+    <select id="aggregateImplicitSubjectStatsDecayed" resultType="map">
+        select
+            r.subject as subject,
+            sum(case when e.action = 'VIEW' then exp(-#{lambda} * timestampdiff(day, e.created_at, now())) else 0 end) as viewScore,
+            sum(case when e.action = 'STUDY_HEARTBEAT'
+                then ifnull(e.duration_seconds, 0) * exp(-#{lambda} * timestampdiff(day, e.created_at, now()))
+                else 0 end) as studySecondsScore
+        from user_behavior_event e
+        join learning_resource r on r.resource_id = e.resource_id
+        where e.user_id = #{userId}
+          and e.created_at &gt;= #{since}
+          and e.action in ('VIEW', 'STUDY_HEARTBEAT')
+        group by r.subject
+        order by (viewScore + studySecondsScore / 60.0) desc
+    </select>
+
+    <select id="aggregateImplicitResourceTypeStatsDecayed" resultType="map">
+        select
+            r.resource_type as resourceType,
+            sum(case when e.action = 'VIEW' then exp(-#{lambda} * timestampdiff(day, e.created_at, now())) else 0 end) as viewScore,
+            sum(case when e.action = 'STUDY_HEARTBEAT'
+                then ifnull(e.duration_seconds, 0) * exp(-#{lambda} * timestampdiff(day, e.created_at, now()))
+                else 0 end) as studySecondsScore
+        from user_behavior_event e
+        join learning_resource r on r.resource_id = e.resource_id
+        where e.user_id = #{userId}
+          and e.created_at &gt;= #{since}
+          and e.action in ('VIEW', 'STUDY_HEARTBEAT')
+        group by r.resource_type
+        order by (viewScore + studySecondsScore / 60.0) desc
+    </select>
+
+    <!-- 练习正确率：按学科聚合（依赖 exercise_set.resource_id -> learning_resource.subject） -->
+    <select id="aggregateExerciseAccuracyBySubject" resultType="map">
+        select
+            lr.subject as subject,
+            count(*) as attempts,
+            sum(case when er.is_correct = 1 then 1 else 0 end) as correctCount
+        from exercise_record er
+        join exercise_set es on es.set_id = er.set_id
+        join learning_resource lr on lr.resource_id = es.resource_id
+        where er.user_id = #{userId}
+          and er.submit_time &gt;= #{since}
+          and es.resource_id is not null
+        group by lr.subject
+        order by attempts desc
+    </select>
+
+    <!-- 练习正确率：按题型聚合（exercise.exercise_type） -->
+    <select id="aggregateExerciseAccuracyByQuestionType" resultType="map">
+        select
+            ex.exercise_type as exerciseType,
+            count(*) as attempts,
+            sum(case when er.is_correct = 1 then 1 else 0 end) as correctCount
+        from exercise_record er
+        join exercise ex on ex.exercise_id = er.exercise_id
+        where er.user_id = #{userId}
+          and er.submit_time &gt;= #{since}
+        group by ex.exercise_type
+        order by attempts desc
+    </select>
+
+</mapper>
+

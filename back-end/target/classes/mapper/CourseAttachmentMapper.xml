@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.onlinelearning.mapper.CourseAttachmentMapper">
+
+    <resultMap id="BaseResultMap" type="com.example.onlinelearning.entity.CourseAttachment">
+        <id property="attachmentId" column="attachment_id"/>
+        <result property="resourceId" column="resource_id"/>
+        <result property="sectionId" column="section_id"/>
+        <result property="fileName" column="file_name"/>
+        <result property="filePath" column="file_path"/>
+        <result property="fileType" column="file_type"/>
+        <result property="fileSize" column="file_size"/>
+        <result property="isMain" column="is_main"/>
+        <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <!-- 全字段插入 -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="attachmentId">
+        INSERT INTO course_attachment
+        (resource_id, section_id, file_name, file_path, file_type, file_size, is_main)
+        VALUES
+            (#{resourceId}, #{sectionId}, #{fileName}, #{filePath}, #{fileType}, #{fileSize}, #{isMain})
+    </insert>
+
+    <!-- 选择性插入（Service中最常用） -->
+    <insert id="insertSelective" useGeneratedKeys="true" keyProperty="attachmentId">
+        INSERT INTO course_attachment
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            resource_id,
+            <if test="sectionId != null">section_id,</if>
+            file_name,
+            file_path,
+            file_type,
+            file_size,
+            <if test="isMain != null">is_main,</if>
+            created_at
+        </trim>
+        <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+            #{resourceId},
+            <if test="sectionId != null">#{sectionId},</if>
+            #{fileName},
+            #{filePath},
+            #{fileType},
+            #{fileSize},
+            <if test="isMain != null">#{isMain},</if>
+            NOW()
+        </trim>
+    </insert>
+
+    <!-- 更新（选择性） -->
+    <update id="updateByPrimaryKeySelective" parameterType="com.example.onlinelearning.entity.CourseAttachment">
+        UPDATE course_attachment
+        <set>
+            <if test="sectionId != null">section_id = #{sectionId},</if>
+            <if test="fileName != null">file_name = #{fileName},</if>
+            <if test="filePath != null">file_path = #{filePath},</if>
+            <if test="fileType != null">file_type = #{fileType},</if>
+            <if test="fileSize != null">file_size = #{fileSize},</if>
+            <if test="isMain != null">is_main = #{isMain},</if>
+        </set>
+        WHERE attachment_id = #{attachmentId}
+    </update>
+
+    <select id="selectByPrimaryKey" resultMap="BaseResultMap">
+        SELECT * FROM course_attachment WHERE attachment_id = #{attachmentId}
+    </select>
+
+    <select id="selectByResourceId" resultMap="BaseResultMap">
+        SELECT * FROM course_attachment WHERE resource_id = #{resourceId}
+    </select>
+
+    <select id="selectBySectionId" resultMap="BaseResultMap">
+        SELECT * FROM course_attachment WHERE section_id = #{sectionId}
+    </select>
+
+    <delete id="deleteByPrimaryKey">
+        DELETE FROM course_attachment WHERE attachment_id = #{attachmentId}
+    </delete>
+
+    <delete id="deleteByResourceId">
+        DELETE FROM course_attachment WHERE resource_id = #{resourceId}
+    </delete>
+
+</mapper>

@@ -1,0 +1,31 @@
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 0;
+    color: #333;
+}
+
+a {
+    color: #1967e3;
+    text-decoration: none;
+}
+
+th {
+    color: #333 !important;
+}
+
+.card {
+    background-color: #fff;
+    border-radius: 5px;
+    padding: 10px;
+    box-shadow: 0 0 10px rgba(0,0,0,.1);
+}
+
+.po-password-strength-bar.risky    { background-color: #f95e68 !important; width: 16% !important; }
+.po-password-strength-bar.guessable { background-color: #fb964d !important; width: 32% !important; }
+.po-password-strength-bar.weak      { background-color: #fdd244 !important; width: 48% !important; }
+.po-password-strength-bar.safe      { background-color: #b0dc53 !important; width: 64% !important; }
+.po-password-strength-bar.secure    { background-color: #35cc62 !important; width: 80% !important; }

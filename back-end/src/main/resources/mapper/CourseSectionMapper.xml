@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.onlinelearning.mapper.CourseSectionMapper">
+
+    <resultMap id="BaseResultMap" type="com.example.onlinelearning.entity.CourseSection">
+        <id property="sectionId" column="section_id"/>
+        <result property="resourceId" column="resource_id"/>
+        <result property="sectionTitle" column="section_title"/>
+        <result property="sectionOrder" column="section_order"/>
+        <result property="videoUrl" column="video_url"/>
+        <result property="videoDuration" column="video_duration"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <!-- 插入（全字段） -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="sectionId">
+        INSERT INTO course_section (resource_id, section_title, section_order, video_url, video_duration)
+        VALUES (#{resourceId}, #{sectionTitle}, #{sectionOrder}, #{videoUrl}, #{videoDuration})
+    </insert>
+
+    <!-- 推荐使用的插入（选择性插入） -->
+    <insert id="insertSelective" useGeneratedKeys="true" keyProperty="sectionId">
+        INSERT INTO course_section
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            resource_id,
+            <if test="sectionTitle != null">section_title,</if>
+            <if test="sectionOrder != null">section_order,</if>
+            <if test="videoUrl != null">video_url,</if>
+            <if test="videoDuration != null">video_duration,</if>
+            created_at,
+            updated_at
+        </trim>
+        <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+            #{resourceId},
+            <if test="sectionTitle != null">#{sectionTitle},</if>
+            <if test="sectionOrder != null">#{sectionOrder},</if>
+            <if test="videoUrl != null">#{videoUrl},</if>
+            <if test="videoDuration != null">#{videoDuration},</if>
+            NOW(),
+            NOW()
+        </trim>
+    </insert>
+
+    <!-- 更新（选择性） -->
+    <update id="updateByPrimaryKeySelective" parameterType="com.example.onlinelearning.entity.CourseSection">
+        UPDATE course_section
+        <set>
+            <if test="sectionTitle != null">section_title = #{sectionTitle},</if>
+            <if test="sectionOrder != null">section_order = #{sectionOrder},</if>
+            <if test="videoUrl != null">video_url = #{videoUrl},</if>
+            <if test="videoDuration != null">video_duration = #{videoDuration},</if>
+            updated_at = NOW()
+        </set>
+        WHERE section_id = #{sectionId}
+    </update>
+
+    <update id="updateByPrimaryKey" parameterType="com.example.onlinelearning.entity.CourseSection">
+        UPDATE course_section
+        SET section_title = #{sectionTitle},
+            section_order = #{sectionOrder},
+            video_url = #{videoUrl},
+            video_duration = #{videoDuration},
+            updated_at = NOW()
+        WHERE section_id = #{sectionId}
+    </update>
+
+    <select id="selectByPrimaryKey" resultMap="BaseResultMap">
+        SELECT * FROM course_section WHERE section_id = #{sectionId}
+    </select>
+
+    <select id="selectByResourceId" resultMap="BaseResultMap">
+        SELECT * FROM course_section
+        WHERE resource_id = #{resourceId}
+        ORDER BY section_order ASC
+    </select>
+
+    <select id="selectByResourceIdOrderBySectionOrder" resultMap="BaseResultMap">
+        SELECT * FROM course_section
+        WHERE resource_id = #{resourceId}
+        ORDER BY section_order ASC
+    </select>
+
+    <delete id="deleteByPrimaryKey">
+        DELETE FROM course_section WHERE section_id = #{sectionId}
+    </delete>
+
+    <delete id="deleteByResourceId">
+        DELETE FROM course_section WHERE resource_id = #{resourceId}
+    </delete>
+
+</mapper>

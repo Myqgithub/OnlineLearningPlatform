@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.onlinelearning.mapper.StudentPreferenceProfileMapper">
+
+    <select id="findByUserId" resultType="com.example.onlinelearning.entity.StudentPreferenceProfile">
+        SELECT *
+        FROM student_preference_profile
+        WHERE user_id = #{userId}
+    </select>
+
+    <insert id="insertProfile" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO student_preference_profile (
+            user_id, status, grade, subject_selection_type, selected_subjects_json,
+            basic_level, preferred_resource_types_json, preferred_question_types_json,
+            study_habit, active_time_slot, avg_daily_duration, created_at, updated_at
+        ) VALUES (
+            #{userId}, #{status}, #{grade}, #{subjectSelectionType}, #{selectedSubjectsJson},
+            #{basicLevel}, #{preferredResourceTypesJson}, #{preferredQuestionTypesJson},
+            #{studyHabit}, #{activeTimeSlot}, #{avgDailyDuration}, NOW(), NOW()
+        )
+    </insert>
+
+    <update id="updateProfileSubmission">
+        UPDATE student_preference_profile
+        SET status = #{status},
+            grade = #{grade},
+            subject_selection_type = #{subjectSelectionType},
+            selected_subjects_json = #{selectedSubjectsJson},
+            basic_level = #{basicLevel},
+            preferred_resource_types_json = #{preferredResourceTypesJson},
+            preferred_question_types_json = #{preferredQuestionTypesJson},
+            study_habit = #{studyHabit},
+            active_time_slot = #{activeTimeSlot},
+            avg_daily_duration = #{avgDailyDuration},
+            updated_at = NOW()
+        WHERE user_id = #{userId}
+    </update>
+
+</mapper>

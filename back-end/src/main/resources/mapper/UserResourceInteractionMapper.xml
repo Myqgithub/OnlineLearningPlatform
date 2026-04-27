@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.onlinelearning.mapper.UserResourceInteractionMapper">
+
+    <!--
+      把近windowDays内的行为与点赞/收藏聚合到 user_resource_interaction。
+      注意：这里按 (user_id, resource_id, window_days) upsert。
+    -->
+    <insert id="refreshWindow">
+        insert into user_resource_interaction
+        (
+          user_id, resource_id,
+          window_days, window_start, window_end,
+          study_seconds, view_count, search_count,
+          liked, favorited,
+          positive, score, last_interaction_time,
+          updated_at
+        )
+        select
+          base.user_id as user_id,
+          base.resource_id as resource_id,
+          #{windowDays} as window_days,
+          date_sub(now(), interval #{windowDays} day) as window_start,
+          now() as window_end,
+          ifnull(st.study_seconds, 0) as study_seconds,
+          ifnull(vw.view_count, 0) as view_count,
+          0 as search_count,
+          if(lk.liked_cnt &gt; 0, 1, 0) as liked,
+          if(fv.fav_cnt &gt; 0, 1, 0) as favorited,
+          if(
+            ifnull(st.study_seconds, 0) &gt;= #{positiveStudySecondsThreshold}
+            or (lk.liked_cnt &gt; 0)
+            or (fv.fav_cnt &gt; 0),
+            1, 0
+          ) as positive,
+          (
+            ifnull(st.study_seconds, 0) / 60.0
+            + ifnull(vw.view_count, 0) * 0.1
+            + if(lk.liked_cnt &gt; 0, 2, 0)
+            + if(fv.fav_cnt &gt; 0, 3, 0)
+          ) as score,
+          greatest(
+            ifnull(st.last_time, '1970-01-01'),
+            ifnull(vw.last_time, '1970-01-01'),
+            ifnull(lk.last_time, '1970-01-01'),
+            ifnull(fv.last_time, '1970-01-01')
+          ) as last_interaction_time,
+          now() as updated_at
+        from
+        (
+          select distinct user_id, resource_id
+          from user_behavior_event
+          where created_at &gt;= date_sub(now(), interval #{windowDays} day)
+            and action in ('STUDY_HEARTBEAT', 'VIEW')
+            and resource_id &gt; 0
+          union
+          select distinct user_id, resource_id
+          from resource_like
+          where created_at &gt;= date_sub(now(), interval #{windowDays} day)
+          union
+          select distinct user_id, resource_id
+          from resource_favorite
+          where created_at &gt;= date_sub(now(), interval #{windowDays} day)
+        ) base
+        left join
+        (
+          select user_id, resource_id,
+                 sum(ifnull(duration_seconds, 0)) as study_seconds,
+                 max(created_at) as last_time
+          from user_behavior_event
+          where created_at &gt;= date_sub(now(), interval #{windowDays} day)
+            and action = 'STUDY_HEARTBEAT'
+            and resource_id &gt; 0
+          group by user_id, resource_id
+        ) st on st.user_id = base.user_id and st.resource_id = base.resource_id
+        left join
+        (
+          select user_id, resource_id,
+                 count(*) as view_count,
+                 max(created_at) as last_time
+          from user_behavior_event
+          where created_at &gt;= date_sub(now(), interval #{windowDays} day)
+            and action = 'VIEW'
+            and resource_id &gt; 0
+          group by user_id, resource_id
+        ) vw on vw.user_id = base.user_id and vw.resource_id = base.resource_id
+        left join
+        (
+          select user_id, resource_id,
+                 count(*) as liked_cnt,
+                 max(created_at) as last_time
+          from resource_like
+          where created_at &gt;= date_sub(now(), interval #{windowDays} day)
+          group by user_id, resource_id
+        ) lk on lk.user_id = base.user_id and lk.resource_id = base.resource_id
+        left join
+        (
+          select user_id, resource_id,
+                 count(*) as fav_cnt,
+                 max(created_at) as last_time
+          from resource_favorite
+          where created_at &gt;= date_sub(now(), interval #{windowDays} day)
+          group by user_id, resource_id
+        ) fv on fv.user_id = base.user_id and fv.resource_id = base.resource_id
+        on duplicate key update
+          window_start = values(window_start),
+          window_end = values(window_end),
+          study_seconds = values(study_seconds),
+          view_count = values(view_count),
+          search_count = values(search_count),
+          liked = values(liked),
+          favorited = values(favorited),
+          positive = values(positive),
+          score = values(score),
+          last_interaction_time = values(last_interaction_time),
+          updated_at = now()
+    </insert>
+
+    <select id="listPositiveByUser" resultType="com.example.onlinelearning.entity.UserResourceInteraction">
+        select
+            id,
+            user_id as userId,
+            resource_id as resourceId,
+            window_days as windowDays,
+            window_start as windowStart,
+            window_end as windowEnd,
+            study_seconds as studySeconds,
+            view_count as viewCount,
+            search_count as searchCount,
+            liked,
+            favorited,
+            positive,
+            score,
+            last_interaction_time as lastInteractionTime,
+            updated_at as updatedAt
+        from user_resource_interaction
+        where user_id = #{userId}
+          and window_days = #{windowDays}
+          and positive = 1
+        order by score desc, last_interaction_time desc
+        limit #{limit}
+    </select>
+
+    <select id="listInteractedResourceIdsByUser" resultType="long">
+        select resource_id
+        from user_resource_interaction
+        where user_id = #{userId}
+          and window_days = #{windowDays}
+          and (view_count &gt; 0 or study_seconds &gt; 0 or liked = 1 or favorited = 1)
+    </select>
+
+    <!-- UserCF：共同正反馈资源最多的相似用户候选（按 coCount 降序） -->
+    <select id="listTopCoPositiveUsers" resultType="map">
+        select
+            other.user_id as userId,
+            count(*) as coCount
+        from user_resource_interaction me
+        join user_resource_interaction other
+          on other.resource_id = me.resource_id
+         and other.window_days = me.window_days
+         and other.positive = 1
+         and other.user_id &lt;&gt; me.user_id
+        where me.user_id = #{userId}
+          and me.window_days = #{windowDays}
+          and me.positive = 1
+        group by other.user_id
+        order by coCount desc
+        limit #{limit}
+    </select>
+
+    <!-- UserCF：批量取相似用户正反馈资源（每用户取TopK） -->
+    <select id="listPositiveByUsers" resultType="com.example.onlinelearning.entity.UserResourceInteraction">
+        select
+            id,
+            user_id as userId,
+            resource_id as resourceId,
+            window_days as windowDays,
+            window_start as windowStart,
+            window_end as windowEnd,
+            study_seconds as studySeconds,
+            view_count as viewCount,
+            search_count as searchCount,
+            liked,
+            favorited,
+            positive,
+            score,
+            last_interaction_time as lastInteractionTime,
+            updated_at as updatedAt
+        from (
+            select
+                ui.*,
+                row_number() over (partition by ui.user_id order by ui.score desc, ui.last_interaction_time desc) as rn
+            from user_resource_interaction ui
+            where ui.window_days = #{windowDays}
+              and ui.positive = 1
+              and ui.user_id in
+              <foreach collection="userIds" item="id" open="(" separator="," close=")">
+                  #{id}
+              </foreach>
+        ) t
+        where t.rn &lt;= #{perUserLimit}
+        order by t.user_id, t.score desc, t.last_interaction_time desc
+    </select>
+
+</mapper>
+

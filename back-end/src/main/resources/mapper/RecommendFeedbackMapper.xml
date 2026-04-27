@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.onlinelearning.mapper.RecommendFeedbackMapper">
+
+    <insert id="upsert">
+        insert into recommend_feedback
+        (user_id, resource_id, action, scene, request_id, created_at, updated_at)
+        values
+        (#{userId}, #{resourceId}, #{action}, #{scene}, #{requestId}, now(), now())
+        on duplicate key update
+            action = values(action),
+            scene = values(scene),
+            request_id = values(request_id),
+            updated_at = now()
+    </insert>
+
+    <select id="listResourceIdsByAction" resultType="long">
+        select resource_id
+        from recommend_feedback
+        where user_id = #{userId}
+          and action = #{action}
+          and updated_at &gt;= date_sub(now(), interval #{days} day)
+        order by updated_at desc
+        limit #{limit}
+    </select>
+
+    <select id="listRecentByUser" resultType="com.example.onlinelearning.entity.RecommendFeedback">
+        select
+            id,
+            user_id as userId,
+            resource_id as resourceId,
+            action,
+            scene,
+            request_id as requestId,
+            created_at as createdAt,
+            updated_at as updatedAt
+        from recommend_feedback
+        where user_id = #{userId}
+          and updated_at &gt;= date_sub(now(), interval #{days} day)
+        order by updated_at desc
+        limit #{limit}
+    </select>
+
+</mapper>
+

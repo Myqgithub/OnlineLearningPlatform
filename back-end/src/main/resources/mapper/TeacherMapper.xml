@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.onlinelearning.mapper.TeacherMapper">
+
+    <select id="findByUserId" resultType="com.example.onlinelearning.entity.Teacher">
+        SELECT * FROM teacher
+        WHERE user_id = #{userId}
+    </select>
+
+    <insert id="insertTeacher">
+        INSERT INTO teacher (
+            user_id, school, subject, years, title, description
+        ) VALUES (
+                     #{userId}, #{school}, #{subject}, #{years}, #{title}, #{description}
+                 )
+    </insert>
+
+    <update id="updateTeacherInfo">
+        UPDATE teacher
+        <set>
+            <if test="school != null">school = #{school},</if>
+            <if test="subject != null">subject = #{subject},</if>
+            <if test="years != null">years = #{years},</if>
+            <if test="title != null">title = #{title},</if>
+            <if test="description != null">description = #{description},</if>
+        </set>
+        WHERE user_id = #{userId}
+    </update>
+
+</mapper>

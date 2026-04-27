@@ -1,0 +1,15 @@
+{
+  "profileVersion": "v1.0",
+  "status": "PENDING",
+  "grade": null,
+  "subjectSelectionType": null,
+  "selectedSubjects": [],
+  "basicLevel": null,
+  "preferredResourceTypes": [],
+  "preferredQuestionTypes": [],
+  "studyHabit": null,
+  "activeTimeSlot": null,
+  "avgDailyDuration": null,
+  "createdAt": null,
+  "updatedAt": null
+}
